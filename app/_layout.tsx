@@ -1,9 +1,9 @@
 // app/_layout.tsx
 
-import { useEffect } from 'react';
-import { Stack, router, useSegments } from 'expo-router';
-import { View, ActivityIndicator } from 'react-native';
 import { useAuth } from '@/hooks/useAuth';
+import { Stack, router, useSegments } from 'expo-router';
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 
 export default function RootLayout() {
   const { session, loading } = useAuth();
@@ -26,17 +26,19 @@ export default function RootLayout() {
   // Splash de carregamento inicial
   if (loading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff1f2' }}>
-        <ActivityIndicator size="large" color="#f43f5e" />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f43f5e' }}>
+        <ActivityIndicator size="large" color="white" />
       </View>
     );
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="auth" />
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="qrcode" options={{ animation: 'slide_from_right' }} />
-    </Stack>
+    <View style={{ flex: 1, backgroundColor: '#f43f5e' }}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="auth" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="qrcode" options={{ animation: 'slide_from_right' }} />
+      </Stack>
+    </View>
   );
 }

@@ -4,31 +4,32 @@ import { useAuth } from '@/hooks/useAuth';
 import { Convidado, ConvidadoInsert, Mesa, supabase } from '@/lib/supabase';
 import { router } from 'expo-router';
 import {
-    ArrowLeft,
-    CheckCircle,
-    ChevronDown,
-    Circle,
-    Edit2,
-    MapPin,
-    Plus,
-    QrCode,
-    Search,
-    Trash2,
-    Users,
-    X,
+  ArrowLeft,
+  CheckCircle,
+  ChevronDown,
+  Circle,
+  Edit2,
+  Hash,
+  MapPin,
+  Plus,
+  QrCode,
+  Search,
+  Trash2,
+  Users,
+  X,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    Modal,
-    RefreshControl,
-    ScrollView,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Modal,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -64,6 +65,16 @@ const ConvidadoCard = ({ convidado, onPressQR, onEdit, onDelete }: ConvidadoCard
             {convidado.nome}
           </Text>
         </View>
+
+        {/* Número do convite */}
+        {convidado.numero_de_convite != null && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 }}>
+            <Hash size={12} color="#9ca3af" />
+            <Text style={{ color: '#6b7280', fontSize: 12, fontWeight: '500' }}>
+              Convite nº {convidado.numero_de_convite}
+            </Text>
+          </View>
+        )}
 
         {/* Mesa vinculada */}
         {convidado.mesas && (
@@ -149,6 +160,7 @@ const ModalAdicionar = ({ visible, mesas, loading, convidadoEditando, onClose, o
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [telefone, setTelefone] = useState('');
+  const [numeroConvite, setNumeroConvite] = useState('');
   const [mesaSelecionada, setMesaSelecionada] = useState<Mesa | null>(null);
   const [mostrarDropdown, setMostrarDropdown] = useState(false);
 
@@ -157,6 +169,7 @@ const ModalAdicionar = ({ visible, mesas, loading, convidadoEditando, onClose, o
       setNome(convidadoEditando.nome);
       setEmail(convidadoEditando.email || '');
       setTelefone(convidadoEditando.telefone || '');
+      setNumeroConvite(convidadoEditando.numero_de_convite?.toString() || '');
       if (convidadoEditando.mesas) {
         setMesaSelecionada(convidadoEditando.mesas);
       }
@@ -167,6 +180,7 @@ const ModalAdicionar = ({ visible, mesas, loading, convidadoEditando, onClose, o
     setNome('');
     setEmail('');
     setTelefone('');
+    setNumeroConvite('');
     setMesaSelecionada(null);
     setMostrarDropdown(false);
     onClose();
@@ -177,19 +191,30 @@ const ModalAdicionar = ({ visible, mesas, loading, convidadoEditando, onClose, o
       Alert.alert('Atenção', 'O nome do convidado é obrigatório.');
       return;
     }
+
+    const numeroConviteParsed = numeroConvite.trim() !== ''
+      ? parseInt(numeroConvite.trim(), 10)
+      : null;
+
+    if (numeroConvite.trim() !== '' && isNaN(numeroConviteParsed!)) {
+      Alert.alert('Atenção', 'O número do convite deve ser um número inteiro válido.');
+      return;
+    }
+
     await onSave({
       nome: nome.trim(),
       email: email.trim() || null,
       telefone: telefone.trim() || null,
       mesa_id: mesaSelecionada?.id || null,
+      numero_de_convite: numeroConviteParsed,
     }, convidadoEditando?.id);
     handleClose();
   };
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.1)' }}>
-        <View style={{ backgroundColor: 'white', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 40 }}>
+      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0)' }}>
+        <View style={{ backgroundColor: 'white', borderRadius: 28, padding: 24, paddingBottom: 40, marginHorizontal: 20, maxHeight: '90%' }}>
 
           {/* Cabeçalho do modal */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
@@ -209,6 +234,21 @@ const ModalAdicionar = ({ visible, mesas, loading, convidadoEditando, onClose, o
               value={nome}
               onChangeText={setNome}
               placeholder="Nome completo"
+              placeholderTextColor="#9ca3af"
+              style={{
+                borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12,
+                paddingHorizontal: 16, paddingVertical: 12,
+                backgroundColor: '#f9fafb', color: '#1f2937', marginBottom: 16,
+              }}
+            />
+
+            {/* Número do Convite */}
+            <Text style={{ color: '#6b7280', fontSize: 13, fontWeight: '600', marginBottom: 4 }}>Número do Convite</Text>
+            <TextInput
+              value={numeroConvite}
+              onChangeText={setNumeroConvite}
+              placeholder="Ex: 42"
+              keyboardType="numeric"
               placeholderTextColor="#9ca3af"
               style={{
                 borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12,
@@ -432,6 +472,7 @@ export default function ConvidadosScreen() {
       params: {
         token: convidado.qr_code_token,
         nome: convidado.nome,
+        numero_convite: convidado.numero_de_convite?.toString() || '',
         mesa_numero: convidado.mesas?.numero?.toString() || 'Sem mesa',
         mesa_capacidade: convidado.mesas?.capacidade?.toString() || '0',
         mesa_descricao: convidado.mesas?.descricao || '',
@@ -439,15 +480,18 @@ export default function ConvidadosScreen() {
     });
   };
 
-  const convidadosFiltrados = convidados.filter((c) =>
-    c.nome.toLowerCase().includes(busca.toLowerCase())
-  );
+  const convidadosFiltrados = convidados.filter((c) => {
+    const termo = busca.toLowerCase();
+    const nomeMatch = c.nome.toLowerCase().includes(termo);
+    const numeroMatch = c.numero_de_convite?.toString().includes(termo);
+    return nomeMatch || Boolean(numeroMatch);
+  });
 
   const totalCheckin = convidados.filter((c) => c.status_checkin).length;
 
   if (loading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff1f2' }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' }}>
         <ActivityIndicator size="large" color="#f43f5e" />
         <Text style={{ color: '#9ca3af', marginTop: 12 }}>Carregando convidados...</Text>
       </View>
@@ -455,7 +499,7 @@ export default function ConvidadosScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#fff1f2' }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }} edges={['top']}>
 
       {/* Header */}
       <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 }}>
@@ -496,7 +540,7 @@ export default function ConvidadosScreen() {
           <TextInput
             value={busca}
             onChangeText={setBusca}
-            placeholder="Buscar convidado..."
+            placeholder="Buscar convidado ou nº do convite..."
             placeholderTextColor="#9ca3af"
             style={{ flex: 1, marginLeft: 10, color: '#1f2937', fontSize: 15 }}
           />
@@ -523,7 +567,7 @@ export default function ConvidadosScreen() {
             onDelete={deletarConvidado}
           />
         )}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 140 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); carregarDados(); }} tintColor="#f43f5e" />
         }
@@ -542,7 +586,7 @@ export default function ConvidadosScreen() {
         <TouchableOpacity
           onPress={() => setModalVisivel(true)}
           style={{
-            position: 'absolute', bottom: 32, right: 24,
+            position: 'absolute', bottom: 160, right: 20,
             backgroundColor: '#f43f5e', borderRadius: 16,
             paddingHorizontal: 20, paddingVertical: 16,
             flexDirection: 'row', alignItems: 'center',

@@ -2,12 +2,11 @@
 
 import { Tabs } from 'expo-router';
 import {
-    Building2,
-    Home,
-    MapPin,
-    Search,
-    Smartphone,
-    Users,
+  Building2,
+  Home,
+  MapPin,
+  Smartphone,
+  Users
 } from 'lucide-react-native';
 import React from 'react';
 
@@ -17,12 +16,16 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: 'white',
-          borderTopWidth: 1,
-          borderTopColor: '#f3f4f6',
+          backgroundColor: 'rgba(255,255,255,0.92)',
+          borderTopWidth: 0,
           paddingBottom: 8,
           paddingTop: 8,
           height: 70,
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 50,
+          zIndex: 1000,
         },
         tabBarActiveTintColor: '#f43f5e',
         tabBarInactiveTintColor: '#9ca3af',
@@ -74,14 +77,6 @@ export default function TabsLayout() {
         }}
       />
 
-      {/* Explore */}
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explorar',
-          tabBarIcon: ({ color, size }) => <Search size={size} color={color} />,
-        }}
-      />
     </Tabs>
   );
 }

@@ -62,6 +62,7 @@ export type Convidado = {
   checkin_at: string | null;
   created_at: string;
   mesas?: Mesa | null;
+  numero_de_convite?: number | null;
 };
 
 export type ConvidadoInsert = {
@@ -69,6 +70,7 @@ export type ConvidadoInsert = {
   mesa_id?: string | null;
   email?: string | null;
   telefone?: string | null;
+  numero_de_convite?: number | null;
 };
 
 export type MesaInsert = {

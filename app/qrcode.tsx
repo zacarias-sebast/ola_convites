@@ -1,31 +1,39 @@
 // app/qrcode.tsx
 
+import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { ArrowLeft, Heart, Share2 } from 'lucide-react-native';
-import React, { useRef, useState } from 'react';
+import { ArrowLeft, Hash, Heart, ImageDown, Share2 } from 'lucide-react-native';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   ScrollView,
   Text,
   TouchableOpacity,
+  Vibration,
   View,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { captureRef } from 'react-native-view-shot';
 
 export default function QRCodeScreen() {
-  const { token, nome, mesa_numero, mesa_capacidade, mesa_descricao } = useLocalSearchParams<{
+  const { token, nome, numero_convite, mesa_numero, mesa_capacidade, mesa_descricao } = useLocalSearchParams<{
     token: string;
     nome: string;
+    numero_convite?: string;
     mesa_numero?: string;
     mesa_capacidade?: string;
     mesa_descricao?: string;
   }>();
 
   const qrRef = useRef<any>(null);
+  const qrViewRef = useRef<any>(null);
   const [compartilhando, setCompartilhando] = useState(false);
+  const [capturando, setCapturando] = useState(false);
+  const [capturedUri, setCapturedUri] = useState<string | null>(null);
 
   if (!token) {
     return (
@@ -38,7 +46,48 @@ export default function QRCodeScreen() {
     );
   }
 
-  const compartilhar = async () => {
+  const handleCapturar = useCallback(async () => {
+    if (capturando || !qrViewRef.current) return;
+    setCapturando(true);
+
+    try {
+      const { status } = await MediaLibrary.requestPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permissão negada', 'Precisamos de acesso à galeria para guardar a captura.');
+        return;
+      }
+
+      const uri = await captureRef(qrViewRef, {
+        format: 'png',
+        quality: 1,
+      });
+
+      if (!uri) throw new Error('Não foi possível capturar o QR Code.');
+
+      await MediaLibrary.saveToLibraryAsync(uri);
+      setCapturedUri(uri);
+      Vibration.vibrate(60);
+      Alert.alert('✓ Captura guardada', 'O QR Code foi guardado na galeria.');
+    } catch (erro: any) {
+      Alert.alert('Erro', erro.message || 'Não foi possível capturar o QR Code.');
+    } finally {
+      setCapturando(false);
+    }
+  }, [capturando]);
+
+  const handleCompartilharCaptura = useCallback(async () => {
+    if (!capturedUri) {
+      Alert.alert('Nenhuma captura', 'Faça uma captura antes de compartilhar.');
+      return;
+    }
+    try {
+      await Sharing.shareAsync(capturedUri, { dialogTitle: 'Compartilhar captura' });
+    } catch (erro: any) {
+      Alert.alert('Erro', erro.message || 'Não foi possível compartilhar a captura.');
+    }
+  }, [capturedUri]);
+
+  const compartilharQRCode = async () => {
     try {
       setCompartilhando(true);
 
@@ -48,7 +97,6 @@ export default function QRCodeScreen() {
         return;
       }
 
-      // Pega o base64 do QR Code via toDataURL
       const base64: string = await new Promise((resolve, reject) => {
         if (!qrRef.current?.toDataURL) {
           reject(new Error('QR Code ainda não está pronto.'));
@@ -57,14 +105,12 @@ export default function QRCodeScreen() {
         qrRef.current.toDataURL((data: string) => resolve(data));
       });
 
-      // Compartilha direto como data URI
       const dataURI = `data:image/png;base64,${base64}`;
       await Sharing.shareAsync(dataURI, {
         mimeType: 'image/png',
         UTI: 'public.png',
         dialogTitle: `Convite de ${nome}`,
       });
-
     } catch (erro: any) {
       Alert.alert('Erro', erro.message ?? 'Não foi possível compartilhar.');
     } finally {
@@ -72,8 +118,10 @@ export default function QRCodeScreen() {
     }
   };
 
+  const temMesa = mesa_numero && mesa_numero !== 'Sem mesa';
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: 'white' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
 
         {/* Header */}
@@ -87,9 +135,6 @@ export default function QRCodeScreen() {
           <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1f2937', flex: 1 }} numberOfLines={1}>
             Convite Digital
           </Text>
-          <TouchableOpacity onPress={compartilhar} disabled={compartilhando} style={{ padding: 8 }}>
-            <Share2 size={22} color="#f43f5e" />
-          </TouchableOpacity>
         </View>
 
         {/* Cartão do convite */}
@@ -110,19 +155,41 @@ export default function QRCodeScreen() {
               </Text>
               <Heart size={14} color="white" fill="white" />
             </View>
+
+            {/* Nome */}
             <Text style={{ color: 'white', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }}>
               {nome}
             </Text>
-            {mesa_numero && mesa_numero !== 'Sem mesa' && (
+
+            {/* Número do convite */}
+            {!!numero_convite && (
+              <View style={{
+                flexDirection: 'row', alignItems: 'center', gap: 5,
+                marginTop: 8,
+                backgroundColor: 'rgba(255,255,255,0.2)',
+                paddingHorizontal: 12, paddingVertical: 5,
+                borderRadius: 99,
+              }}>
+                <Hash size={12} color="white" />
+                <Text style={{ color: 'white', fontSize: 13, fontWeight: '600' }}>
+                  Convite nº {numero_convite}
+                </Text>
+              </View>
+            )}
+
+            {/* Mesa */}
+            {temMesa && (
               <View style={{ marginTop: 12, alignItems: 'center' }}>
                 <Text style={{ color: 'white', fontSize: 14, opacity: 0.9 }}>Mesa {mesa_numero}</Text>
-                {mesa_capacidade && mesa_capacidade !== '0' && (
+                {!!mesa_capacidade && mesa_capacidade !== '0' && (
                   <Text style={{ color: 'white', fontSize: 12, opacity: 0.8, marginTop: 4 }}>
                     {mesa_capacidade} pessoa{parseInt(mesa_capacidade) !== 1 ? 's' : ''}
                   </Text>
                 )}
-                {mesa_descricao && (
-                  <Text style={{ color: 'white', fontSize: 12, opacity: 0.8, marginTop: 4 }}>{mesa_descricao}</Text>
+                {!!mesa_descricao && (
+                  <Text style={{ color: 'white', fontSize: 12, opacity: 0.8, marginTop: 4 }}>
+                    {mesa_descricao}
+                  </Text>
                 )}
               </View>
             )}
@@ -130,10 +197,13 @@ export default function QRCodeScreen() {
 
           {/* Área do QR Code */}
           <View style={{ alignItems: 'center', paddingVertical: 32, paddingHorizontal: 24, backgroundColor: 'white' }}>
-            <View style={{
-              backgroundColor: 'white', padding: 16, borderRadius: 20,
-              borderWidth: 1, borderColor: '#f3f4f6', elevation: 4,
-            }}>
+            <View
+              ref={qrViewRef}
+              style={{
+                backgroundColor: 'white', padding: 16, borderRadius: 20,
+                borderWidth: 1, borderColor: '#f3f4f6', elevation: 4,
+              }}
+            >
               <QRCode
                 value={token}
                 size={200}
@@ -155,6 +225,16 @@ export default function QRCodeScreen() {
               <Text style={{ color: '#6b7280', fontSize: 10, textAlign: 'center', fontFamily: 'monospace' }} selectable>
                 {token}
               </Text>
+              {numero_convite ? (
+                <View style={{ marginTop: 12, alignItems: 'center' }}>
+                  <Text style={{ color: '#9ca3af', fontSize: 11, textAlign: 'center', marginBottom: 4 }}>
+                    Número do convite
+                  </Text>
+                  <Text style={{ color: '#6b7280', fontSize: 14, fontWeight: '700', textAlign: 'center' }}>
+                    {numero_convite}
+                  </Text>
+                </View>
+              ) : null}
             </View>
 
             <Text style={{ color: '#9ca3af', fontSize: 13, textAlign: 'center', marginTop: 20, lineHeight: 20 }}>
@@ -174,28 +254,68 @@ export default function QRCodeScreen() {
           </View>
         </View>
 
-        {/* Botão compartilhar */}
-        <View style={{ paddingHorizontal: 20, marginTop: 24, marginBottom: 40 }}>
-          <TouchableOpacity
-            onPress={compartilhar}
-            disabled={compartilhando}
-            style={{
-              backgroundColor: compartilhando ? '#fda4af' : '#f43f5e',
-              borderRadius: 16, paddingVertical: 16,
-              flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-            }}
-            activeOpacity={0.8}
-          >
-            {compartilhando
-              ? <ActivityIndicator color="white" size="small" />
-              : <Share2 size={20} color="white" />
-            }
-            <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16, marginLeft: 10 }}>
-              {compartilhando ? 'Preparando...' : 'Compartilhar Convite'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        {/* Secção de captura */}
+        <View style={{ paddingHorizontal: 20, marginTop: 28, marginBottom: 20 }}>
+          <View style={{
+            backgroundColor: '#f9fafb', borderRadius: 20, padding: 16,
+            borderWidth: 1, borderColor: '#fce7f3',
+          }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={{ color: '#1f2937', fontSize: 16, fontWeight: '700' }}>Captura de Ecrã</Text>
+                <Text style={{ color: '#9ca3af', fontSize: 13, marginTop: 4 }}>
+                  Guarde e compartilhe o seu convite
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={handleCapturar}
+                  disabled={capturando}
+                  style={{
+                    width: 48, height: 48,
+                    backgroundColor: capturando ? '#fda4af' : '#f43f5e',
+                    borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+                  }}
+                  activeOpacity={0.8}
+                >
+                  {capturando
+                    ? <ActivityIndicator size="small" color="white" />
+                    : <ImageDown size={20} color="white" />
+                  }
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleCompartilharCaptura}
+                  disabled={!capturedUri}
+                  style={{
+                    width: 48, height: 48,
+                    backgroundColor: capturedUri ? '#fce7f3' : '#f3f4f6',
+                    borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Share2 size={20} color={capturedUri ? '#f43f5e' : '#d1d5db'} />
+                </TouchableOpacity>
+              </View>
+            </View>
 
+            {capturedUri ? (
+              <Image
+                source={{ uri: capturedUri }}
+                style={{ width: '100%', height: 140, borderRadius: 14, backgroundColor: '#f3f4f6' }}
+              />
+            ) : (
+              <View style={{
+                width: '100%', height: 140, borderRadius: 14,
+                backgroundColor: '#f3f4f6', alignItems: 'center', justifyContent: 'center',
+              }}>
+                <ImageDown size={24} color="#d1d5db" />
+                <Text style={{ color: '#9ca3af', fontSize: 12, marginTop: 8, textAlign: 'center' }}>
+                  Nenhuma captura disponível
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

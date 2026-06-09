@@ -76,9 +76,10 @@ export default function HomeScreen() {
     : 0;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#fff1f2' }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }} edges={['top']}>
       <ScrollView
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 140 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -93,7 +94,7 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Heart size={20} color="#f43f5e" fill="#f43f5e" />
               <Text style={{ color: '#f43f5e', fontWeight: '700', fontSize: 13, letterSpacing: 1 }}>
-                WEDDING MANAGER
+                GERENCIADOR
               </Text>
             </View>
             <TouchableOpacity onPress={signOut} style={{ padding: 6 }}>
